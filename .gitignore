@@ -2,6 +2,15 @@
 .uv-cache/
 __pycache__/
 .lazada-profile/
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+storageState.json
+playwright/.auth/
 node_modules/
 /TODO.md
 
