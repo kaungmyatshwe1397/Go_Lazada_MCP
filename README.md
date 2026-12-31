@@ -74,6 +74,10 @@ Restart your client and approve `lazada-mcp` if prompted. The installer keeps ot
 
 > Search Lazada Thailand for a Logitech M170 wireless mouse. Compare prices and show the three cheapest listings with product links. Leave my cart unchanged.
 
+The first tool call opens Chromium. Later calls reuse the same tab. You can take over to select options and complete checkout yourself. Pause agent requests while checking out because another call can navigate away from the page.
+
+Closing the window ends the browser session. The next request opens a new window with your saved profile. Stopping the MCP server also closes Chromium. Close the window before running the separate login command.
+
 If you later add an item and receive no confirmation, check your cart before retrying.
 
 ---
