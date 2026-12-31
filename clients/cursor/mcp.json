@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "lazada-mcp": {
+      "command": "uv",
+      "args": ["--directory", "${workspaceFolder}", "run", "python", "server.py"]
+    }
+  }
+}

@@ -1,0 +1,3 @@
+[mcp_servers.lazada-mcp]
+command = "uv"
+args = ["run", "python", "server.py"]
