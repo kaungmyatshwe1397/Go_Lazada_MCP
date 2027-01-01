@@ -1,8 +1,9 @@
 """Lazada Thailand shopping tools over MCP stdio."""
+import atexit
 import json
 import subprocess
 from pathlib import Path
-from threading import Lock
+from threading import Lock, Timer
 from urllib.parse import urlsplit
 
 from mcp.server.mcpserver import MCPServer
@@ -10,23 +11,53 @@ from mcp.server.mcpserver.exceptions import ToolError
 
 server = MCPServer("lazada-mcp")
 lock = Lock()
+worker = None
+
+
+@atexit.register
+def close_browser():
+    global worker
+    proc, worker = worker, None
+    if proc is None:
+        return
+    try:
+        proc.stdin.close()
+    except OSError:
+        pass
+    try:
+        proc.wait(timeout=5)
+    except subprocess.TimeoutExpired:
+        proc.kill()
+        proc.wait()
+    proc.stdout.close()
 
 
 def browser(action, **args):
+    global worker
     with lock:
         try:
-            proc = subprocess.run(
-                ["node", str(Path(__file__).with_name("browser.cjs"))],
-                input=json.dumps(dict(action=action, **args)), capture_output=True,
-                encoding="utf-8", timeout=150,
-            )
+            if worker is None or worker.poll() is not None:
+                close_browser()
+                worker = subprocess.Popen(
+                    ["node", str(Path(__file__).with_name("browser.cjs")), "--session"],
+                    stdin=subprocess.PIPE, stdout=subprocess.PIPE, encoding="utf-8",
+                )
+            timer = Timer(150, worker.kill)
+            timer.start()
+            try:
+                worker.stdin.write(json.dumps(dict(action=action, **args)) + "\n")
+                worker.stdin.flush()
+                reply = json.loads(worker.stdout.readline())
+            finally:
+                timer.cancel()
         except FileNotFoundError:
             raise ToolError("Install Node.js and Playwright. See README.md.")
-        except subprocess.TimeoutExpired:
-            raise ToolError("Browser timed out. Check your cart before retrying.")
-    if proc.returncode:
-        raise ToolError(proc.stderr.strip()[:500] or "Browser failed to start.")
-    return json.loads(proc.stdout)
+        except (OSError, ValueError):
+            close_browser()
+            raise ToolError("Browser disconnected or timed out. Check your cart before retrying.")
+        if "error" in reply:
+            raise ToolError(reply["error"])
+        return reply["result"]
 
 
 def product_url(url):
@@ -78,4 +109,7 @@ def view_cart() -> list[str]:
 
 
 if __name__ == "__main__":
-    server.run()
+    try:
+        server.run()
+    finally:
+        close_browser()
